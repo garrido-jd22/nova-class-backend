@@ -1,0 +1,22 @@
+# PostgreSQL para desarrollo local. Credenciales solo para este contenedor.
+services:
+  postgres:
+    image: postgres:17
+    container_name: novaclass-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: novaclass
+      POSTGRES_PASSWORD: novaclass
+      POSTGRES_DB: novaclass
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - novaclass_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U novaclass -d novaclass"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  novaclass_pgdata:
