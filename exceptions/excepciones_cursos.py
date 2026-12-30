@@ -25,3 +25,22 @@ class OrdenInvalido(ExcepcionAplicacion):
 class CoDocenteInvalido(ExcepcionAplicacion):
     def __init__(self, mensaje: str) -> None:
         super().__init__("CO_DOCENTE_INVALIDO", mensaje, status.HTTP_409_CONFLICT)
+
+
+class ArchivoLeccionInvalido(ExcepcionAplicacion):
+    def __init__(self, mensaje: str) -> None:
+        super().__init__("ARCHIVO_INVALIDO", mensaje, status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+
+class ArchivoLeccionMuyPesado(ExcepcionAplicacion):
+    def __init__(self, megas: int) -> None:
+        super().__init__(
+            "ARCHIVO_MUY_PESADO", f"El archivo supera el máximo de {megas} MB.", status.HTTP_413_CONTENT_TOO_LARGE
+        )
+
+
+class ArchivoLeccionPendiente(ExcepcionAplicacion):
+    def __init__(self) -> None:
+        super().__init__(
+            "ARCHIVO_NO_SUBIDO", "El archivo todavía no llegó al almacenamiento. Vuelve a subirlo.", status.HTTP_409_CONFLICT
+        )

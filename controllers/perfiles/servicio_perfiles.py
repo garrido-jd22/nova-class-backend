@@ -111,7 +111,7 @@ def actualizar_perfil(sesion_bd: Session, usuario: Usuario, datos: SolicitudActu
 def cambiar_imagen(sesion_bd: Session, usuario: Usuario, contenido: bytes, tipo: TipoImagen) -> MiPerfil:
     """Guarda la nueva foto o portada y borra la anterior."""
     webp = procesar_imagen(contenido, tipo)
-    ruta = servicio_almacenamiento.guardar(webp, tipo.carpeta, "webp")
+    ruta = servicio_almacenamiento.guardar(webp, tipo.carpeta, "webp", tipo_mime="image/webp")
     campo = "foto_ruta" if tipo is FOTO else "portada_ruta"
     anterior = getattr(usuario, campo)
     setattr(usuario, campo, ruta)

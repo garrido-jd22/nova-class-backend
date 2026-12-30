@@ -52,9 +52,20 @@ class Leccion(Base):
         passive_deletes=True,
         order_by="RecursoLeccion.orden",
     )
+    archivos: Mapped[list["ArchivoLeccion"]] = relationship(  # noqa: F821
+        back_populates="leccion",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="(ArchivoLeccion.orden, ArchivoLeccion.fecha_creacion)",
+    )
     cuestionario: Mapped["Cuestionario | None"] = relationship(  # noqa: F821
         back_populates="leccion", cascade="all, delete-orphan", passive_deletes=True, uselist=False
     )
+
+    @property
+    def archivos_listos(self) -> list["ArchivoLeccion"]:  # noqa: F821
+        """Archivos ya subidos y revisados (los pendientes de confirmar no se muestran)."""
+        return [archivo for archivo in self.archivos if archivo.confirmado]
 
     @property
     def tiene_cuestionario(self) -> bool:

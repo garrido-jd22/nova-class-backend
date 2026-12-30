@@ -8,16 +8,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from config import obtener_configuracion
-from controllers.perfiles.servicio_almacenamiento import directorio_media
+from controllers.almacenamiento import r2
+from controllers.perfiles.servicio_almacenamiento import RUTA_ARCHIVOS_LOCALES, directorio_media
 from controllers.usuarios.servicio_inicializacion import inicializar_administrador
 from database.database import SessionLocal
 from exceptions.excepcion_aplicacion import registrar_manejadores_excepciones
 from routes.aprendizaje import rutas_aprendizaje
+from routes.archivos import rutas_archivos_locales
 from routes.autenticacion import rutas_autenticacion
 from routes.catalogo import rutas_catalogo
 from routes.certificados import rutas_certificados
 from routes.comunidad import rutas_comunidad
-from routes.cursos import rutas_contenido_curso, rutas_cursos
+from routes.cursos import rutas_archivos_leccion, rutas_contenido_curso, rutas_cursos
 from routes.evaluaciones import rutas_cuestionarios, rutas_entregas, rutas_intentos
 from routes.notificaciones import rutas_notificaciones
 from routes.perfiles import rutas_perfiles
@@ -58,6 +60,10 @@ ETIQUETAS = [
     {"name": "Cursos", "description": "Constructor de cursos: datos, publicación y co-docentes. Docentes y administradores."},
     {"name": "Contenido de cursos", "description": "Módulos y lecciones (texto, video de YouTube y materiales)."},
     {
+        "name": "Archivos de lección",
+        "description": "Materiales PDF y videos: subida directa al almacenamiento (R2 en producción) y URLs firmadas.",
+    },
+    {
         "name": "Cuestionarios",
         "description": "Cuestionarios del curso: el docente los arma y el estudiante los presenta y recibe su nota.",
     },
@@ -77,14 +83,15 @@ ETIQUETAS = [
 @asynccontextmanager
 async def ciclo_vida(_: FastAPI):
     """Registra el arranque y la detención de la aplicación."""
+    if configuracion.usa_r2:
+        r2.validar_configuracion()
     logger.info(
-        "Iniciando %s version=%s entorno=%s base=%s@%s:%s",
+        "Iniciando %s version=%s entorno=%s base=%s almacenamiento=%s",
         configuracion.nombre_aplicacion,
         configuracion.version_aplicacion,
         configuracion.entorno,
-        configuracion.postgres_base_datos,
-        configuracion.postgres_host,
-        configuracion.postgres_puerto,
+        configuracion.descripcion_base_datos,
+        "r2" if configuracion.usa_r2 else "local",
     )
     with SessionLocal() as sesion_bd:
         try:
@@ -150,6 +157,10 @@ app.include_router(rutas_certificados.router, prefix=f"{PREFIJO_API}/certificado
 app.include_router(rutas_comunidad.router, prefix=f"{PREFIJO_API}/comunidad", tags=["Comunidad"])
 app.include_router(rutas_cursos.router, prefix=f"{PREFIJO_API}/cursos", tags=["Cursos"])
 app.include_router(rutas_contenido_curso.router, prefix=f"{PREFIJO_API}/cursos", tags=["Contenido de cursos"])
+app.include_router(rutas_archivos_leccion.router_docente, prefix=f"{PREFIJO_API}/cursos", tags=["Archivos de lección"])
+app.include_router(
+    rutas_archivos_leccion.router_ver, prefix=f"{PREFIJO_API}/archivos-leccion", tags=["Archivos de lección"]
+)
 app.include_router(rutas_cuestionarios.router, prefix=f"{PREFIJO_API}/cursos", tags=["Cuestionarios"])
 app.include_router(rutas_intentos.router, prefix=f"{PREFIJO_API}/aprendizaje", tags=["Cuestionarios"])
 app.include_router(rutas_entregas.router_estudiante, prefix=f"{PREFIJO_API}/aprendizaje", tags=["Exámenes escritos"])
@@ -164,5 +175,8 @@ app.include_router(
 )
 app.include_router(rutas_salud.router, prefix=PREFIJO_API, tags=["Sistema"])
 
-# Imágenes subidas (fotos y portadas). En producción conviene servirlas desde S3 o un CDN.
-app.mount(PREFIJO_MEDIA, StaticFiles(directory=directorio_media()), name="media")
+# Archivos en disco: solo en modo local. Con R2 las imágenes salen del bucket público y los
+# archivos privados de URLs firmadas, así que el backend no sirve archivos.
+if not configuracion.usa_r2:
+    app.include_router(rutas_archivos_locales.router, prefix=RUTA_ARCHIVOS_LOCALES, tags=["Archivos locales"])
+    app.mount(PREFIJO_MEDIA, StaticFiles(directory=directorio_media()), name="media")

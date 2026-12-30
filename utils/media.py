@@ -1,12 +1,10 @@
-"""Direcciones públicas de los archivos subidos."""
+"""Direcciones públicas de los archivos subidos (disco local o bucket público de R2)."""
 
-from config import obtener_configuracion
+from controllers.perfiles.servicio_almacenamiento import PREFIJO_MEDIA, url_publica
 
-PREFIJO_MEDIA = "/media"
+__all__ = ["PREFIJO_MEDIA", "url_media"]
 
 
 def url_media(ruta: str | None) -> str | None:
-    """Convierte la ruta guardada en la base (`perfiles/fotos/x.webp`) en una URL absoluta."""
-    if not ruta:
-        return None
-    return f"{obtener_configuracion().url_backend_limpia}{PREFIJO_MEDIA}/{ruta}"
+    """Convierte la clave guardada en la base (`perfiles/fotos/x.webp`) en una URL absoluta."""
+    return url_publica(ruta)

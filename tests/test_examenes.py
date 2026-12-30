@@ -94,9 +94,14 @@ def test_flujo_completo_del_examen(cliente, curso_con_examen, iniciar_sesion, cr
     descarga = cliente.get(f"/v1/entregas/archivos/{archivo_id}")
     assert descarga.status_code == 200 and descarga.content == PDF
     assert descarga.headers["content-type"] == "application/pdf"
+    # También con URL firmada (la que usa el frontend, igual en local y en R2).
+    firmada = cliente.get(f"/v1/entregas/archivos/{archivo_id}/url").json()["url"]
+    adjunto = cliente.get(firmada.replace("http://localhost:8000", ""))
+    assert adjunto.content == PDF and adjunto.headers["content-disposition"].startswith("attachment")
     crear_usuario("curioso@correo.com")
     iniciar_sesion("curioso@correo.com")
     assert cliente.get(f"/v1/entregas/archivos/{archivo_id}").status_code == 404
+    assert cliente.get(f"/v1/entregas/archivos/{archivo_id}/url").status_code == 404
     assert cliente.get(f"/v1/cursos/{curso_id}/entregas").status_code == 403
 
     # El docente la ve y la desaprueba con un comentario.

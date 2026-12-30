@@ -25,9 +25,14 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=CONVENCION_NOMBRES)
 
 
+# pool_pre_ping y pool_recycle: Neon suspende la base cuando no hay uso y corta las conexiones
+# inactivas; así la aplicación descarta las muertas en vez de fallar en la siguiente petición.
 engine = create_engine(
     configuracion.url_base_datos,
     pool_pre_ping=True,
+    pool_recycle=300,
+    pool_size=configuracion.postgres_tamano_pool,
+    max_overflow=configuracion.postgres_desborde_pool,
     connect_args={"connect_timeout": configuracion.postgres_tiempo_conexion},
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

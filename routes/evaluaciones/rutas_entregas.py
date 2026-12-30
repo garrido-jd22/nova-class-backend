@@ -3,7 +3,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from config import obtener_configuracion
@@ -15,6 +15,7 @@ from controllers.evaluaciones.servicio_entregas import (
     listar_entregas,
     obtener_archivo,
     revisar_entrega,
+    url_de_archivo,
 )
 from database.database import get_db
 from dependencies.acceso_por_rol import requerir_docente
@@ -24,6 +25,7 @@ from models.autenticacion.usuario import Usuario
 from models.evaluaciones.entrega_examen import EstadoEntrega
 from schemas.aprendizaje.esquemas_aprendizaje import CursoAula
 from schemas.errores.respuestas_openapi import respuestas_error
+from schemas.cursos.esquemas_cursos import UrlArchivo
 from schemas.evaluaciones.esquemas_evaluaciones import EntregaDocente, SolicitudRevisarEntrega
 
 router_estudiante = APIRouter()
@@ -107,6 +109,20 @@ def ruta_revisar(
 
 
 @router_archivos.get(
+    "/archivos/{archivo_id}/url",
+    response_model=UrlArchivo,
+    summary="URL temporal para descargar un archivo de una entrega",
+    description="Solo para el estudiante que lo subió y para los docentes del curso. Funciona igual con R2.",
+    operation_id="url_archivo_entrega",
+    responses=respuestas_error(401, 404),
+)
+def ruta_url_archivo(
+    archivo_id: uuid.UUID, usuario: Usuario = Depends(obtener_usuario_actual), sesion_bd: Session = Depends(get_db)
+):
+    return url_de_archivo(sesion_bd, usuario, archivo_id)
+
+
+@router_archivos.get(
     "/archivos/{archivo_id}",
     response_class=FileResponse,
     summary="Descargar un archivo de una entrega",
@@ -118,6 +134,8 @@ def ruta_descargar(
     archivo_id: uuid.UUID, usuario: Usuario = Depends(obtener_usuario_actual), sesion_bd: Session = Depends(get_db)
 ):
     ruta, archivo = obtener_archivo(sesion_bd, usuario, archivo_id)
+    if isinstance(ruta, str):
+        return RedirectResponse(ruta, status_code=307, headers={"Cache-Control": "private, no-store"})
     return FileResponse(
         ruta,
         media_type=archivo.tipo_mime,

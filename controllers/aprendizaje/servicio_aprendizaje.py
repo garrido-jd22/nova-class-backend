@@ -34,7 +34,7 @@ from schemas.aprendizaje.esquemas_aprendizaje import (
     ModuloAula,
     ProgresoCurso,
 )
-from schemas.cursos.esquemas_cursos import CursoCatalogo, RecursoRespuesta
+from schemas.cursos.esquemas_cursos import ArchivoLeccionRespuesta, CursoCatalogo, RecursoRespuesta
 from utils.fechas import ahora_utc
 from utils.youtube import extraer_id_youtube
 
@@ -49,6 +49,7 @@ def opciones_curso_completo():
         selectinload(Curso.propietario),
         selectinload(Curso.co_docentes).selectinload(CoDocenteCurso.usuario),
         selectinload(Curso.modulos).selectinload(ModuloCurso.lecciones).selectinload(Leccion.recursos),
+        selectinload(Curso.modulos).selectinload(ModuloCurso.lecciones).selectinload(Leccion.archivos),
         selectinload(Curso.modulos).selectinload(ModuloCurso.lecciones).selectinload(Leccion.cuestionario),
     )
 
@@ -187,6 +188,7 @@ def armar_aula(sesion_bd: Session, inscripcion: Inscripcion, curso: Curso) -> Cu
             contenido=leccion.contenido,
             video_youtube_id=extraer_id_youtube(leccion.url_video),
             recursos=[RecursoRespuesta.model_validate(recurso) for recurso in leccion.recursos],
+            archivos=[ArchivoLeccionRespuesta.model_validate(archivo) for archivo in leccion.archivos_listos],
             adjuntos_obligatorios=leccion.adjuntos_obligatorios,
             entrega=(
                 EntregaEstudiante.model_validate(entregas[leccion.id]) if leccion.id in entregas else None
