@@ -62,6 +62,7 @@ Ninguna clave va en el repositorio: todas se cargan en el panel de cada servicio
 | `ADMIN_CORREO`, `ADMIN_CONTRASENA` | El administrador inicial. Usa una contraseña fuerte |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Del paso 2 |
 | `R2_URL_PUBLICA` | El dominio público del bucket público |
+| `GOOGLE_CLIENT_ID` | El ID de cliente de Google (ver *Inicio de sesión con Google*) |
 | `SMTP_SERVER`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Tu cuenta de correo. Si usas Gmail, una *contraseña de aplicación* nueva |
 
 `JWT_SECRETO` se genera solo. `ENTORNO=produccion` oculta Swagger y `COOKIE_SEGURA=True` exige HTTPS. `ALMACENAMIENTO=r2` y los nombres de los buckets ya vienen puestos.
@@ -77,8 +78,25 @@ Ninguna clave va en el repositorio: todas se cargan en el panel de cada servicio
 |---|---|
 | `NEXT_PUBLIC_API_URL` | `/api` |
 | `BACKEND_URL` | `https://novaclass-api.onrender.com` |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | El ID de cliente de Google (opcional) |
 
 3. Despliega. Con esto, el navegador llama a `https://TU-PROYECTO.vercel.app/api/v1/...` y Vercel lo reenvía a Render (`rewrites` en `next.config.ts`). Las cookies de sesión quedan en el dominio de Vercel, así que funcionan aunque Render esté en otro dominio. El servidor de Next (páginas y `proxy.ts`) llama directo a `BACKEND_URL`.
+
+## Inicio de sesión con Google
+
+1. En [Google Cloud Console](https://console.cloud.google.com/), crea un proyecto (o usa uno existente).
+2. **APIs y servicios → Pantalla de consentimiento de OAuth** (en la consola nueva: *Google Auth Platform → Branding*): tipo **Externo**, nombre "NovaClass", tu correo de soporte y el dominio de Vercel. Publica la app para que cualquier cuenta de Google pueda entrar.
+3. **Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web**. En **Orígenes autorizados de JavaScript** agrega:
+   - `https://nova-class-frontend.vercel.app`
+   - `http://localhost:3000` y `http://localhost` (para desarrollar)
+
+   No hace falta ninguna URI de redirección: el botón usa ventana emergente.
+4. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`). No es secreto. Ponlo en:
+   - Render: `GOOGLE_CLIENT_ID`
+   - Vercel: `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (y vuelve a desplegar, porque se incluye en el build)
+5. No necesitas el "secreto de cliente": el backend solo verifica el token con las llaves públicas de Google.
+
+Sin estas variables, el botón no aparece y el resto sigue funcionando igual.
 
 ## 5. Cerrar el círculo
 

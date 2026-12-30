@@ -44,6 +44,7 @@ Swagger y ReDoc se desactivan automáticamente con `ENTORNO=produccion`.
 - Roles: `administrador`, `docente`, `estudiante` y `padre`. El registro público crea estudiantes, o padres si se envía `tipo_cuenta: "padre"`. Los padres usan la plataforma igual que los estudiantes: ven el catálogo, se inscriben y pueden pedir ser docentes.
 - **Registro con código al correo:** `POST /v1/autenticacion/registro` responde **202** con `id_registro` y envía un código de 5 dígitos; la cuenta **todavía no existe**. Se crea (y se inicia la sesión) con `POST /registro/confirmar` (`id_registro` + `codigo`), lo que prueba que el correo existe y es de quien se registra. `POST /registro/reenviar` pide otro código (mismos límites que el OTP). Los datos esperan en `registro_pendiente` con la contraseña ya en hash.
 - **Contraseña segura:** mínimo 8 caracteres, con mayúscula, minúscula, número y carácter especial. Aplica al registro, al cambio y al restablecimiento, y a las cuentas que crea el administrador. Las contraseñas anteriores siguen sirviendo para iniciar sesión.
+- **Con Google:** `POST /v1/autenticacion/google` recibe el ID token del botón de Google (Google Identity Services) y lo verifica con Google (`google-auth`): firma, vencimiento, que sea para `GOOGLE_CLIENT_ID` y que el correo esté verificado. Si ya hay una cuenta con ese correo, inicia su sesión y la vincula (`usuario.google_sub`, migración `0018`), conservando su rol y levantando un bloqueo por intentos fallidos. Si no existe, la crea como estudiante (o padre con `tipo_cuenta: "padre"`) sin pedir el código del correo, porque Google ya lo verificó; su contraseña es aleatoria y puede definir una con *¿Olvidaste tu contraseña?*. Sin `GOOGLE_CLIENT_ID` responde 503.
 - Para ser docente, el estudiante lo pide en `POST /v1/cuenta/solicitud-docente`; el administrador la aprueba o rechaza en `/v1/solicitudes-docente/{id}/aprobar|rechazar` (también puede cambiar el rol directamente con `PATCH /v1/usuarios/{id}`).
 - Al arrancar se crea el administrador de `ADMIN_CORREO` / `ADMIN_CONTRASENA` si todavía no hay ninguno. Cambia esa contraseña en `.env`.
 - Contraseñas con Argon2. La sesión usa un JWT de acceso corto (`nc_acceso`, 15 min) y un token de refresco rotatorio (`nc_refresco`, 7 días), ambos en cookies httpOnly. En la base solo se guarda el hash del token de refresco.
@@ -210,7 +211,7 @@ alembic upgrade head
 
 Cada módulo de modelos nuevo se importa en `models/__init__.py` para que Alembic lo detecte.
 
-Migraciones recientes: `0013` registro pendiente (código al registrarse), `0014` portada del curso, `0015` tipos de contenido y exámenes escritos (separa los cuestionarios), `0016` notificaciones, `0017` archivos de lección (PDF y videos).
+Migraciones recientes: `0013` registro pendiente (código al registrarse), `0014` portada del curso, `0015` tipos de contenido y exámenes escritos (separa los cuestionarios), `0016` notificaciones, `0017` archivos de lección (PDF y videos), `0018` inicio con Google.
 
 La migración `0009` agrega el valor `padre` al enum `rol_usuario` con `ALTER TYPE`; PostgreSQL no permite quitar valores de un enum, así que su `downgrade` pasa los padres a estudiantes y recrea el tipo. La `0010` borra las tablas `codigo_familiar` y `vinculo_familiar` si una versión anterior de la `0009` las creó.
 

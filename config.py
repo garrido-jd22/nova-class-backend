@@ -61,6 +61,10 @@ class Configuracion(BaseSettings):
     # URL pública de este backend, para armar las direcciones de las imágenes subidas.
     url_backend: str = Field(default="http://localhost:8000", alias="URL_BACKEND")
 
+    # Inicio de sesión con Google: el "Client ID" del cliente OAuth web de Google Cloud.
+    # Vacío desactiva la opción. Debe ser el mismo que NEXT_PUBLIC_GOOGLE_CLIENT_ID del frontend.
+    google_client_id: str | None = Field(default=None, alias="GOOGLE_CLIENT_ID")
+
     # Almacenamiento de archivos: "local" (disco, para desarrollo) o "r2" (Cloudflare R2, producción).
     almacenamiento: str = Field(default="local", alias="ALMACENAMIENTO")
     # Cloudflare R2 (API compatible con S3). Dos buckets: uno público (fotos y portadas, servido por

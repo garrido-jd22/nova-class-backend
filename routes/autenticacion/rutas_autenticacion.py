@@ -18,6 +18,7 @@ from controllers.autenticacion.servicio_cookies import (
     establecer_cookies_sesion,
     limpiar_cookies_sesion,
 )
+from controllers.autenticacion.servicio_google import iniciar_con_google
 from controllers.autenticacion.servicio_otp import (
     SEGUNDOS_ENTRE_REENVIOS,
     enmascarar_correo,
@@ -38,6 +39,7 @@ from models.autenticacion.usuario import Usuario
 from schemas.autenticacion.esquemas_autenticacion import (
     RespuestaRegistroPendiente,
     SolicitudConfirmarRegistro,
+    SolicitudGoogle,
     SolicitudReenviarRegistro,
     RespuestaDesafioOtp,
     RespuestaMensaje,
@@ -120,6 +122,23 @@ def ruta_confirmar_registro(
 def ruta_reenviar_registro(datos: SolicitudReenviarRegistro, tareas: BackgroundTasks, sesion_bd: Session = Depends(get_db)):
     tareas.add_task(enviar_correo, reenviar_codigo_registro(sesion_bd, datos.id_registro))
     return RespuestaReenvioOtp(mensaje="Te enviamos un código nuevo.", segundos_para_reenviar=SEGUNDOS_ENTRE_REENVIOS)
+
+
+@router.post(
+    "/google",
+    response_model=RespuestaSesion,
+    summary="Iniciar sesión o registrarse con Google",
+    description=(
+        "Recibe el ID token del botón de Google (Google Identity Services), lo verifica con Google y crea la "
+        "sesión en cookies httpOnly. Si no existe una cuenta con ese correo, la crea con `tipo_cuenta` "
+        "(estudiante por defecto); si existe, la vincula a Google. Requiere `GOOGLE_CLIENT_ID`."
+    ),
+    operation_id="iniciar_sesion_google",
+    responses=respuestas_error(401, 403, 422, 503),
+)
+def ruta_google(datos: SolicitudGoogle, respuesta_http: Response, sesion_bd: Session = Depends(get_db)):
+    usuario, tokens, _ = iniciar_con_google(sesion_bd, datos)
+    return _responder_sesion(respuesta_http, usuario, tokens)
 
 
 @router.post(

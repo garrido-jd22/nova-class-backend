@@ -29,6 +29,8 @@ class Usuario(Base):
     nombres: Mapped[str] = mapped_column(String(120))
     apellidos: Mapped[str] = mapped_column(String(120), default="")
     contrasena_hash: Mapped[str] = mapped_column(String(255))
+    # Identificador estable de la cuenta de Google ("sub"), si la persona entró con Google.
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     rol: Mapped[RolUsuario] = mapped_column(
         Enum(RolUsuario, name="rol_usuario", values_callable=lambda roles: [rol.value for rol in roles]),
         default=RolUsuario.ESTUDIANTE,

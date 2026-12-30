@@ -28,6 +28,15 @@ class SolicitudRegistro(BaseModel):
     )
 
 
+class SolicitudGoogle(BaseModel):
+    """Credencial (ID token) que entrega el botón de Google en el navegador."""
+
+    credencial: str = Field(min_length=20, max_length=4096)
+    tipo_cuenta: TipoCuenta = Field(
+        default=TipoCuenta.ESTUDIANTE, description="Solo se usa si la cuenta todavía no existe."
+    )
+
+
 class SolicitudInicioSesion(BaseModel):
     correo: CorreoNormalizado = Field(examples=["admin@novaclass.com"])
     contrasena: str = Field(min_length=1, max_length=128, examples=["CambiaEsta123"])

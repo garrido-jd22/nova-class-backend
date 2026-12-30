@@ -101,3 +101,17 @@ class DemasiadasSolicitudes(ExcepcionAplicacion):
         super().__init__(
             "DEMASIADAS_SOLICITUDES", mensaje, status.HTTP_429_TOO_MANY_REQUESTS, {"segundos_espera": segundos}
         )
+
+
+class GoogleNoConfigurado(ExcepcionAplicacion):
+    def __init__(self) -> None:
+        super().__init__(
+            "GOOGLE_NO_CONFIGURADO",
+            "El inicio de sesión con Google no está disponible por ahora.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
+class CredencialGoogleInvalida(ExcepcionAplicacion):
+    def __init__(self, mensaje: str = "No pudimos validar tu cuenta de Google. Intenta de nuevo.") -> None:
+        super().__init__("GOOGLE_INVALIDO", mensaje, status.HTTP_401_UNAUTHORIZED)

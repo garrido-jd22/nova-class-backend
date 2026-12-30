@@ -37,6 +37,9 @@ services:
         sync: false
       - key: ADMIN_CONTRASENA
         sync: false
+      # Inicio de sesión con Google: Client ID del cliente OAuth web (el mismo del frontend)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
       # Cloudflare R2
       - key: ALMACENAMIENTO
         value: r2
