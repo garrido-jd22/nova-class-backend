@@ -11,6 +11,7 @@ import re
 import uuid
 import zipfile
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import select
@@ -45,6 +46,7 @@ from models.evaluaciones.entrega_examen import ArchivoEntrega, EntregaExamen, Es
 from models.seguimiento.inscripcion import Inscripcion
 from models.seguimiento.progreso_leccion import ProgresoLeccion
 from schemas.aprendizaje.esquemas_aprendizaje import ArchivoEntregaRespuesta, CursoAula
+from schemas.cursos.esquemas_cursos import UrlArchivo
 from schemas.evaluaciones.esquemas_evaluaciones import EntregaDocente, SolicitudRevisarEntrega
 from schemas.usuarios.esquemas_usuarios import UsuarioResumen
 from utils.fechas import ahora_utc
@@ -153,7 +155,7 @@ def enviar_entrega(
         archivos = []
         for orden, (adjunto, formato) in enumerate(validados):
             ruta = servicio_almacenamiento.guardar(
-                adjunto.contenido, f"{CARPETA}/{curso.id}", formato.extension, privado=True
+                adjunto.contenido, f"{CARPETA}/{curso.id}", formato.extension, privado=True, tipo_mime=formato.tipo_mime
             )
             guardados.append(ruta)
             archivos.append(
@@ -179,7 +181,7 @@ def enviar_entrega(
     return armar_aula(sesion_bd, inscripcion, curso), entrega
 
 
-def obtener_archivo(sesion_bd: Session, usuario: Usuario, archivo_id: uuid.UUID) -> tuple[Path, ArchivoEntrega]:
+def _archivo_permitido(sesion_bd: Session, usuario: Usuario, archivo_id: uuid.UUID) -> ArchivoEntrega:
     """Archivo de una entrega: solo para quien la envió y para los docentes del curso."""
     archivo = sesion_bd.scalar(
         select(ArchivoEntrega)
@@ -194,6 +196,27 @@ def obtener_archivo(sesion_bd: Session, usuario: Usuario, archivo_id: uuid.UUID)
             obtener_curso_editable(sesion_bd, inscripcion.curso_id, usuario)
         except CursoSinPermiso as error:
             raise RecursoNoEncontrado("archivo") from error
+    return archivo
+
+
+def url_de_archivo(sesion_bd: Session, usuario: Usuario, archivo_id: uuid.UUID) -> UrlArchivo:
+    """URL firmada de descarga; funciona igual en local y en R2 y no necesita cookies."""
+    archivo = _archivo_permitido(sesion_bd, usuario, archivo_id)
+    minutos = obtener_configuracion().minutos_url_firmada
+    return UrlArchivo(
+        url=servicio_almacenamiento.url_lectura_firmada(archivo.ruta, archivo.nombre, archivo.tipo_mime, adjunto=True),
+        tipo_mime=archivo.tipo_mime,
+        expira_en=ahora_utc() + timedelta(minutes=minutos),
+    )
+
+
+def obtener_archivo(sesion_bd: Session, usuario: Usuario, archivo_id: uuid.UUID) -> tuple[Path | str, ArchivoEntrega]:
+    """Ruta en disco (local) o URL firmada (R2) del archivo de una entrega."""
+    archivo = _archivo_permitido(sesion_bd, usuario, archivo_id)
+    if servicio_almacenamiento.usa_r2():
+        # En R2 el archivo no pasa por el backend: se entrega una URL firmada de descarga.
+        url = servicio_almacenamiento.url_lectura_firmada(archivo.ruta, archivo.nombre, archivo.tipo_mime, adjunto=True)
+        return url, archivo
     ruta = servicio_almacenamiento.ruta_absoluta(archivo.ruta, privado=True)
     if ruta is None or not ruta.is_file():
         raise RecursoNoEncontrado("archivo")

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from models.cursos.curso import ModoRuta
 from models.cursos.leccion import TipoLeccion
 from models.evaluaciones.entrega_examen import EstadoEntrega
-from schemas.cursos.esquemas_cursos import CursoCatalogo, RecursoRespuesta
+from schemas.cursos.esquemas_cursos import ArchivoLeccionRespuesta, CursoCatalogo, RecursoRespuesta
 
 
 class ProgresoCurso(BaseModel):
@@ -67,6 +67,9 @@ class LeccionAula(BaseModel):
     contenido: str = ""
     video_youtube_id: str | None = None
     recursos: list[RecursoRespuesta] = Field(default_factory=list)
+    archivos: list[ArchivoLeccionRespuesta] = Field(
+        default_factory=list, description="Materiales PDF y videos subidos; la URL para verlos se pide aparte."
+    )
     adjuntos_obligatorios: bool = Field(default=False, description="Examen escrito: la entrega debe llevar archivos.")
     entrega: EntregaEstudiante | None = Field(default=None, description="Examen escrito: la última entrega.")
 

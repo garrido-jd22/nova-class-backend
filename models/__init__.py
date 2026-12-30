@@ -3,7 +3,7 @@
 Importa aquí cada módulo de modelos nuevo para que Alembic lo detecte en `--autogenerate`.
 
 Regla de relaciones: las llaves foráneas solo apuntan "hacia arriba"
-(recurso → lección → módulo → curso → usuario;
+(recurso y archivo de lección → lección → módulo → curso → usuario;
 progreso → inscripción → curso/usuario y progreso → lección;
 opción → pregunta → cuestionario → lección; respuesta → intento → cuestionario/inscripción;
 archivo → entrega de examen → lección/inscripción;
@@ -18,6 +18,7 @@ from database.database import Base
 from models.autenticacion import DesafioOtp, RegistroPendiente, RolUsuario, SesionUsuario, TokenRecuperacion, Usuario
 from models.comunidad import MensajeLeccion, TipoMensaje
 from models.cursos import (
+    ArchivoLeccion,
     AudienciaCurso,
     CoDocenteCurso,
     Curso,
@@ -26,6 +27,7 @@ from models.cursos import (
     ModoRuta,
     ModuloCurso,
     RecursoLeccion,
+    TipoArchivoLeccion,
     TipoLeccion,
 )
 from models.evaluaciones import (
@@ -53,6 +55,7 @@ from models.usuarios import EstadoSolicitud, SolicitudDocente
 
 __all__ = [
     "ArchivoEntrega",
+    "ArchivoLeccion",
     "AudienciaCurso",
     "Base",
     "CertificacionUsuario",
@@ -87,6 +90,7 @@ __all__ = [
     "RolUsuario",
     "SesionUsuario",
     "SolicitudDocente",
+    "TipoArchivoLeccion",
     "TipoLeccion",
     "TipoMensaje",
     "TipoNotificacion",

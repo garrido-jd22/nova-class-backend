@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from controllers.notificaciones import servicio_notificaciones as notificaciones
+from controllers.cursos import limpieza_archivos_leccion as archivos_leccion
 from controllers.cursos.servicio_cursos import cargar_detalle
 from controllers.cursos.servicio_permisos_curso import obtener_curso_editable
 from controllers.evaluaciones import archivos_entregas
@@ -84,10 +85,12 @@ def eliminar_modulo(sesion_bd: Session, usuario: Usuario, curso_id: uuid.UUID, m
     curso, rol = obtener_curso_editable(sesion_bd, curso_id, usuario)
     modulo = _modulo_del_curso(sesion_bd, curso, modulo_id)
     adjuntos = archivos_entregas.rutas_de_archivos(sesion_bd, ModuloCurso.id == modulo.id)
+    materiales = archivos_leccion.claves_de_archivos(sesion_bd, ModuloCurso.id == modulo.id)
     sesion_bd.delete(modulo)
     _tocar(curso)
     sesion_bd.commit()
     archivos_entregas.borrar(adjuntos)
+    archivos_leccion.borrar_archivos(materiales)
     return cargar_detalle(sesion_bd, curso.id, rol)
 
 
@@ -166,10 +169,12 @@ def eliminar_leccion(sesion_bd: Session, usuario: Usuario, curso_id: uuid.UUID, 
     curso, rol = obtener_curso_editable(sesion_bd, curso_id, usuario)
     leccion = _leccion_del_curso(sesion_bd, curso, leccion_id)
     adjuntos = archivos_entregas.rutas_de_archivos(sesion_bd, Leccion.id == leccion.id)
+    materiales = archivos_leccion.claves_de_archivos(sesion_bd, Leccion.id == leccion.id)
     sesion_bd.delete(leccion)
     _tocar(curso)
     sesion_bd.commit()
     archivos_entregas.borrar(adjuntos)
+    archivos_leccion.borrar_archivos(materiales)
     return cargar_detalle(sesion_bd, curso.id, rol)
 
 

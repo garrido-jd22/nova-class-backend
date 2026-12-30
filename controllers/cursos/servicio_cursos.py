@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from controllers.notificaciones import servicio_notificaciones as notificaciones
 from controllers.correo.mensajes_correo import correo_co_docente_agregado
 from controllers.correo.servicio_correo import MensajeCorreo
+from controllers.cursos import limpieza_archivos_leccion as archivos_leccion
 from controllers.evaluaciones import archivos_entregas
 from controllers.perfiles import servicio_almacenamiento
 from controllers.perfiles.servicio_imagenes import PORTADA_CURSO, procesar_imagen
@@ -64,6 +65,7 @@ def cargar_detalle(sesion_bd: Session, curso_id: uuid.UUID, rol: RolEnCurso) -> 
             selectinload(Curso.propietario),
             selectinload(Curso.co_docentes).selectinload(CoDocenteCurso.usuario),
             selectinload(Curso.modulos).selectinload(ModuloCurso.lecciones).selectinload(Leccion.recursos),
+            selectinload(Curso.modulos).selectinload(ModuloCurso.lecciones).selectinload(Leccion.archivos),
             selectinload(Curso.modulos).selectinload(ModuloCurso.lecciones).selectinload(Leccion.cuestionario),
         )
         .where(Curso.id == curso_id)
@@ -142,7 +144,7 @@ def cambiar_portada(sesion_bd: Session, usuario: Usuario, curso_id: uuid.UUID, c
     """Guarda la portada del curso (16:9, WebP) y borra la anterior."""
     curso, rol = obtener_curso_editable(sesion_bd, curso_id, usuario)
     webp = procesar_imagen(contenido, PORTADA_CURSO)
-    ruta = servicio_almacenamiento.guardar(webp, PORTADA_CURSO.carpeta, "webp")
+    ruta = servicio_almacenamiento.guardar(webp, PORTADA_CURSO.carpeta, "webp", tipo_mime="image/webp")
     anterior = curso.portada_ruta
     curso.portada_ruta = ruta
     sesion_bd.commit()
@@ -165,10 +167,12 @@ def eliminar_curso(sesion_bd: Session, usuario: Usuario, curso_id: uuid.UUID) ->
     exigir_propietario_o_admin(rol)
     portada = curso.portada_ruta
     adjuntos = archivos_entregas.rutas_de_archivos(sesion_bd, ModuloCurso.curso_id == curso.id)
+    materiales = archivos_leccion.claves_de_archivos(sesion_bd, ModuloCurso.curso_id == curso.id)
     sesion_bd.delete(curso)
     sesion_bd.commit()
     servicio_almacenamiento.eliminar(portada)
     archivos_entregas.borrar(adjuntos)
+    archivos_leccion.borrar_archivos(materiales)
     logger.info("Curso eliminado curso_id=%s usuario_id=%s", curso_id, usuario.id)
 
 

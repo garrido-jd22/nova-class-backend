@@ -73,7 +73,7 @@ Configúralo con `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FRO
 
 - Un docente (o administrador) crea cursos; nacen como **borrador** y se publican con `POST /v1/cursos/{id}/publicar` (requiere al menos un elemento, y cada cuestionario debe tener preguntas).
 - Estructura: curso → módulos → elementos. Cada elemento (`leccion`) tiene un `tipo`, que se elige al crearlo y no cambia:
-  - `leccion`: texto, un video de YouTube opcional (`youtube.com` o `youtu.be`) y enlaces a materiales.
+  - `leccion`: texto, un video de YouTube opcional (`youtube.com` o `youtu.be`), materiales PDF y videos subidos (ver *Archivos y almacenamiento*) y enlaces externos.
   - `cuestionario`: preguntas que se corrigen solas (ver abajo).
   - `examen_escrito`: instrucciones en `contenido` y `adjuntos_obligatorios` (si la entrega debe llevar archivos).
 - **Portada:** `PUT` y `DELETE /v1/cursos/{id}/portada` (`multipart/form-data`, campo `archivo`, JPG/PNG/WebP). Se recorta a 1280×720 y se guarda en WebP. Sin portada, el frontend muestra las iniciales del curso.
@@ -104,7 +104,29 @@ Configúralo con `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FRO
 - El estudiante entrega en `POST /v1/aprendizaje/cursos/{id}/lecciones/{leccion_id}/entregas` (`multipart/form-data`: `texto` y hasta 5 `archivos` `.pdf`, `.doc` o `.docx` de hasta `MEGAS_MAXIMOS_ADJUNTO` MB). Se revisa el contenido real de cada archivo, no solo su extensión.
 - Mientras una entrega espera revisión no se puede enviar otra. Si el docente la desaprueba, el estudiante ve el comentario y puede volver a entregar. El examen se completa solo cuando el docente aprueba; no se marca a mano.
 - Docente: `GET /v1/cursos/{id}/entregas?estado=pendiente` y `POST /v1/cursos/{id}/entregas/{entrega_id}/revision` (`aprobada` y `comentario`, obligatorio al desaprobar).
-- Los archivos se guardan en `DIRECTORIO_PRIVADO` (no se publica) y se descargan con `GET /v1/entregas/archivos/{id}`, solo el estudiante que los subió y los docentes del curso. Se borran del disco al borrar el examen, el módulo, el curso o la inscripción.
+- Los archivos van a la zona privada del almacenamiento. El frontend pide `GET /v1/entregas/archivos/{id}/url` (URL firmada de descarga) y luego la descarga; solo el estudiante que los subió y los docentes del curso. `GET /v1/entregas/archivos/{id}` sigue funcionando (en R2 redirige a la URL firmada). Se borran al borrar el examen, el módulo, el curso o la inscripción.
+
+## Archivos y almacenamiento
+
+Todo archivo pasa por `controllers/perfiles/servicio_almacenamiento.py`, que según `ALMACENAMIENTO` usa disco (`local`, desarrollo) o **Cloudflare R2** (`r2`, producción). La base solo guarda la clave (`carpeta/uuid.ext`).
+
+| Zona | Qué guarda | Local | R2 |
+|---|---|---|---|
+| Pública | Fotos de perfil y portadas | `DIRECTORIO_MEDIA`, servida en `/media` | Bucket `R2_BUCKET_PUBLICO`, servido por `R2_URL_PUBLICA` |
+| Privada | Materiales PDF, videos y entregas | `DIRECTORIO_PRIVADO` | Bucket `R2_BUCKET_PRIVADO`, solo con URLs firmadas que vencen |
+
+**Materiales PDF y videos de una lección** (tabla `archivo_leccion`, migración `0017`):
+
+1. `POST /v1/cursos/{id}/lecciones/{leccion_id}/archivos` con `tipo` (`material` o `video`), `titulo`, `nombre`, `tipo_mime` y `tamano_bytes`. Valida formato (PDF; MP4 o WebM) y peso (`MEGAS_MAXIMOS_MATERIAL`, `MEGAS_MAXIMOS_VIDEO`) y devuelve una URL firmada.
+2. El navegador sube el archivo con `PUT` a esa URL. En producción va **directo a R2**: un video de 500 MB no pasa por Render.
+3. `POST .../archivos/{archivo_id}/confirmar` revisa que llegó completo y que sus primeros bytes son del tipo declarado; si no, lo borra.
+4. `GET /v1/archivos-leccion/{id}/url` da una URL firmada `inline` para verlo dentro de NovaClass (inscritos, docentes del curso y administradores). `DELETE .../archivos/{archivo_id}` lo elimina.
+
+En local, las URLs firmadas apuntan a `/v1/archivos/local/{token}` (un JWT corto con la clave y el permiso) y el backend sirve el archivo con soporte de `Range`, así el video se puede adelantar. El frontend no nota la diferencia. Al arrancar con `ALMACENAMIENTO=r2` se revisa que estén todas las variables `R2_*`.
+
+## Despliegue
+
+Vercel (frontend) + Render (este backend, con `Dockerfile` y `render.yaml`) + Neon (PostgreSQL, `DATABASE_URL`) + Cloudflare R2 (archivos). El paso a paso está en [DESPLIEGUE.md](DESPLIEGUE.md).
 
 ## Notificaciones
 
@@ -173,10 +195,11 @@ registro_pendiente (sin llaves: se borra al confirmar el registro)
 ## Pruebas
 
 ```powershell
+pip install -r requirements-dev.txt
 pytest
 ```
 
-Las pruebas usan una base SQLite en memoria, así que no necesitan PostgreSQL.
+Las pruebas usan una base SQLite en memoria, así que no necesitan PostgreSQL. Las de R2 usan un S3 simulado (`moto`), sin conexión a Cloudflare.
 
 ## Migraciones
 
@@ -187,7 +210,7 @@ alembic upgrade head
 
 Cada módulo de modelos nuevo se importa en `models/__init__.py` para que Alembic lo detecte.
 
-Migraciones recientes: `0013` registro pendiente (código al registrarse), `0014` portada del curso, `0015` tipos de contenido y exámenes escritos (separa los cuestionarios), `0016` notificaciones.
+Migraciones recientes: `0013` registro pendiente (código al registrarse), `0014` portada del curso, `0015` tipos de contenido y exámenes escritos (separa los cuestionarios), `0016` notificaciones, `0017` archivos de lección (PDF y videos).
 
 La migración `0009` agrega el valor `padre` al enum `rol_usuario` con `ALTER TYPE`; PostgreSQL no permite quitar valores de un enum, así que su `downgrade` pasa los padres a estudiantes y recrea el tipo. La `0010` borra las tablas `codigo_familiar` y `vinculo_familiar` si una versión anterior de la `0009` las creó.
 
@@ -207,6 +230,8 @@ La migración `0009` agrega el valor `padre` al enum `rol_usuario` con `ALTER TY
 ├── utils/                  Utilidades transversales (fechas, logging, YouTube)
 │   └── static/correos/     Plantillas HTML de los correos
 ├── migrations/             Alembic
+├── infra/                  CORS de los buckets de R2
+├── Dockerfile, render.yaml Imagen y blueprint para Render
 └── tests/                  pytest
 ```
 

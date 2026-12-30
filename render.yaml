@@ -1,0 +1,65 @@
+# Blueprint de Render: crea el servicio web del backend desde este repositorio.
+# Render > New > Blueprint > elige el repositorio. Los valores con sync: false se piden
+# en el panel al crear el servicio (nunca se guardan en el repositorio).
+services:
+  - type: web
+    name: novaclass-api
+    runtime: docker
+    plan: starter
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /v1/salud
+    # Corre antes de cada despliegue; si una migración falla, el despliegue se cancela.
+    preDeployCommand: alembic upgrade head
+    autoDeploy: true
+    envVars:
+      - key: ENTORNO
+        value: produccion
+      - key: WEB_CONCURRENCY
+        value: "2"
+      # Neon: cadena de conexión "pooled" (host con -pooler) y ?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRETO
+        generateValue: true
+      - key: COOKIE_SEGURA
+        value: "True"
+      # Dominio del frontend en Vercel, ej. https://novaclass.vercel.app
+      - key: URL_FRONTEND
+        sync: false
+      - key: CORS_ORIGENES
+        sync: false
+      # URL pública de este servicio, ej. https://novaclass-api.onrender.com
+      - key: URL_BACKEND
+        sync: false
+      - key: ADMIN_CORREO
+        sync: false
+      - key: ADMIN_CONTRASENA
+        sync: false
+      # Cloudflare R2
+      - key: ALMACENAMIENTO
+        value: r2
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_PUBLICO
+        value: novaclass-publico
+      - key: R2_BUCKET_PRIVADO
+        value: novaclass-privado
+      - key: R2_URL_PUBLICA
+        sync: false
+      # Correo
+      - key: SMTP_SERVER
+        sync: false
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false

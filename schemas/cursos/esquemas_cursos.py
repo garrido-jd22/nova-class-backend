@@ -5,9 +5,10 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from models.cursos.curso import AudienciaCurso, EstadoCurso, ModoRuta
+from models.cursos.archivo_leccion import TipoArchivoLeccion
 from models.cursos.leccion import TipoLeccion
 from schemas.usuarios.esquemas_usuarios import CorreoNormalizado, UsuarioResumen
 from utils.youtube import extraer_id_youtube
@@ -129,6 +130,19 @@ class RecursoRespuesta(BaseModel):
     url: str
 
 
+class ArchivoLeccionRespuesta(BaseModel):
+    """Archivo subido a la lección. La URL para verlo se pide aparte porque vence."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    tipo: TipoArchivoLeccion
+    titulo: str
+    nombre_original: str
+    tipo_mime: str
+    tamano_bytes: int
+
+
 class LeccionRespuesta(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -141,6 +155,7 @@ class LeccionRespuesta(BaseModel):
     duracion_minutos: int | None
     orden: int
     recursos: list[RecursoRespuesta]
+    archivos: list[ArchivoLeccionRespuesta] = Field(default_factory=list, validation_alias="archivos_listos")
     tiene_cuestionario: bool = False
     adjuntos_obligatorios: bool = False
 
@@ -262,3 +277,38 @@ class RespuestaListaCatalogo(BaseModel):
     total: int
     pagina: int
     tamano_pagina: int
+
+
+# --------------------------
+# Archivos de lección (subida directa al almacenamiento)
+# --------------------------
+class SolicitudSubidaArchivo(BaseModel):
+    tipo: TipoArchivoLeccion
+    titulo: str = Field(min_length=1, max_length=150)
+    nombre: str = Field(min_length=1, max_length=200, description="Nombre del archivo en el equipo del docente.")
+    tipo_mime: str = Field(min_length=1, max_length=100, examples=["application/pdf", "video/mp4"])
+    tamano_bytes: int = Field(gt=0)
+
+    @field_validator("titulo", "nombre")
+    @classmethod
+    def _limpiar(cls, valor: str) -> str:
+        valor = " ".join(valor.split())
+        if not valor:
+            raise ValueError("No puede estar vacío.")
+        return valor
+
+
+class SubidaArchivo(BaseModel):
+    """Datos para que el navegador suba el archivo con un PUT y luego lo confirme."""
+
+    archivo_id: uuid.UUID
+    url_subida: str
+    metodo: str = "PUT"
+    cabeceras: dict[str, str]
+    expira_en: datetime
+
+
+class UrlArchivo(BaseModel):
+    url: str
+    tipo_mime: str
+    expira_en: datetime

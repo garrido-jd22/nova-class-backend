@@ -9,6 +9,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 RAIZ_PROYECTO = Path(__file__).resolve().parent
 
 
+def normalizar_url_postgres(url: str) -> str:
+    """Neon y Render entregan `postgres://` o `postgresql://`; SQLAlchemy necesita el driver psycopg 3."""
+    url = url.strip()
+    for prefijo in ("postgres://", "postgresql://"):
+        if url.startswith(prefijo):
+            return "postgresql+psycopg://" + url[len(prefijo) :]
+    return url
+
+
 class Configuracion(BaseSettings):
     """Valores de configuración. Las variables del proceso tienen prioridad sobre `.env`."""
 
@@ -23,13 +32,16 @@ class Configuracion(BaseSettings):
     version_aplicacion: str = Field(default="0.1.0", alias="VERSION_APLICACION")
     entorno: str = Field(default="local", alias="ENTORNO", description="local, pruebas o produccion.")
 
-    # PostgreSQL
+    # PostgreSQL. En producción (Neon) basta con DATABASE_URL; si está, manda sobre los POSTGRES_*.
+    database_url: str | None = Field(default=None, alias="DATABASE_URL")
     postgres_host: str = Field(default="localhost", alias="POSTGRES_HOST")
     postgres_puerto: int = Field(default=5432, alias="POSTGRES_PORT")
     postgres_usuario: str = Field(default="novaclass", alias="POSTGRES_USER")
     postgres_contrasena: str = Field(default="novaclass", alias="POSTGRES_PASSWORD")
     postgres_base_datos: str = Field(default="novaclass", alias="POSTGRES_DB")
     postgres_tiempo_conexion: int = Field(default=10, ge=1, alias="POSTGRES_CONNECT_TIMEOUT")
+    postgres_tamano_pool: int = Field(default=5, ge=1, le=50, alias="POSTGRES_POOL_SIZE")
+    postgres_desborde_pool: int = Field(default=5, ge=0, le=50, alias="POSTGRES_MAX_OVERFLOW")
 
     # Sesión (JWT en cookies httpOnly)
     jwt_secreto: str = Field(default="cambia-este-secreto-en-produccion", min_length=16, alias="JWT_SECRETO")
@@ -49,7 +61,24 @@ class Configuracion(BaseSettings):
     # URL pública de este backend, para armar las direcciones de las imágenes subidas.
     url_backend: str = Field(default="http://localhost:8000", alias="URL_BACKEND")
 
-    # Archivos subidos (fotos de perfil y portadas). Por ahora en disco; más adelante S3.
+    # Almacenamiento de archivos: "local" (disco, para desarrollo) o "r2" (Cloudflare R2, producción).
+    almacenamiento: str = Field(default="local", alias="ALMACENAMIENTO")
+    # Cloudflare R2 (API compatible con S3). Dos buckets: uno público (fotos y portadas, servido por
+    # R2_URL_PUBLICA) y uno privado (materiales, videos y entregas, solo con URLs firmadas).
+    r2_account_id: str | None = Field(default=None, alias="R2_ACCOUNT_ID")
+    r2_access_key_id: str | None = Field(default=None, alias="R2_ACCESS_KEY_ID")
+    r2_secret_access_key: str | None = Field(default=None, alias="R2_SECRET_ACCESS_KEY")
+    r2_bucket_publico: str | None = Field(default=None, alias="R2_BUCKET_PUBLICO")
+    r2_bucket_privado: str | None = Field(default=None, alias="R2_BUCKET_PRIVADO")
+    r2_url_publica: str | None = Field(default=None, alias="R2_URL_PUBLICA")
+    # Solo para pruebas o emuladores; si falta se arma con la cuenta.
+    r2_endpoint: str | None = Field(default=None, alias="R2_ENDPOINT")
+    minutos_url_firmada: int = Field(default=60, ge=1, le=10080, alias="MINUTOS_URL_FIRMADA")
+    minutos_url_subida: int = Field(default=30, ge=1, le=720, alias="MINUTOS_URL_SUBIDA")
+    megas_maximos_material: int = Field(default=25, ge=1, le=500, alias="MEGAS_MAXIMOS_MATERIAL")
+    megas_maximos_video: int = Field(default=500, ge=1, le=5000, alias="MEGAS_MAXIMOS_VIDEO")
+
+    # Archivos en disco (modo local): media se sirve en público, privado solo con permisos.
     directorio_media: str = Field(default="media", alias="DIRECTORIO_MEDIA")
     # Archivos privados (entregas de exámenes): nunca se publican, se descargan con permiso.
     directorio_privado: str = Field(default="privado", alias="DIRECTORIO_PRIVADO")
@@ -78,6 +107,8 @@ class Configuracion(BaseSettings):
     @property
     def url_base_datos(self) -> str:
         """URL de conexión de SQLAlchemy con el driver psycopg 3."""
+        if self.database_url:
+            return normalizar_url_postgres(self.database_url)
         return str(
             PostgresDsn.build(
                 scheme="postgresql+psycopg",
@@ -105,6 +136,18 @@ class Configuracion(BaseSettings):
     @property
     def url_backend_limpia(self) -> str:
         return self.url_backend.strip().rstrip("/")
+
+    @property
+    def descripcion_base_datos(self) -> str:
+        """Base y servidor para los logs, sin usuario ni contraseña."""
+        from sqlalchemy.engine import make_url
+
+        url = make_url(self.url_base_datos)
+        return f"{url.database}@{url.host}:{url.port or 5432}"
+
+    @property
+    def usa_r2(self) -> bool:
+        return self.almacenamiento.strip().lower() == "r2"
 
     @property
     def es_produccion(self) -> bool:
